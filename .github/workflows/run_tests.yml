@@ -1,0 +1,47 @@
+name: Lint and Test
+
+# uv-based CI, same pattern as views-baseline.
+# Python 3.11 only: views-pipeline-core -> viewser -> pandas<2, and pandas 1.5.3 has wheels
+# only up to cp311 (see views-baseline run_tests.yml for the full history).
+
+on:
+  push:
+    branches:
+      - main
+      - development
+  pull_request:
+    branches:
+      - main
+      - development
+  workflow_dispatch:
+
+jobs:
+  lint:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v5
+      - run: uvx ruff check .
+
+  check:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        python-version: ["3.11"]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v5
+      - run: uv python install ${{ matrix.python-version }}
+      - run: uv sync --python ${{ matrix.python-version }}
+      # Until the implementation lands there are no tests; pytest exits 5 ("no tests
+      # collected"). Accept exactly that code and nothing else. Remove the guard with the
+      # first test.
+      - run: uv run pytest tests/ -v || test $? -eq 5
+
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v5
+      - run: uv build

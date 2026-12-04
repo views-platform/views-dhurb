@@ -1,0 +1,67 @@
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[project]
+name = "views-dhurb"
+version = "0.0.0"
+description = "Dhurb (Distributional HURdle Boosting): a direct multi-step, multi-target hurdle model for zero-inflated conflict fatality counts, with a gradient-boosted classifier and a natural-gradient distributional boosting head. Emits views-frames PredictionFrames."
+authors = [
+    { name = "Simon Polichinel von der Maase", email = "simmaa@prio.org" },
+]
+readme = "README.md"
+requires-python = ">=3.11,<3.14"
+license = "MIT"
+license-files = ["LICENSE"]
+classifiers = [
+    "Development Status :: 1 - Planning",
+    "Intended Audience :: Science/Research",
+    "Operating System :: OS Independent",
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3.11",
+    "Topic :: Scientific/Engineering",
+]
+# Versions are deliberately loose until the implementation pins what it actually uses.
+# The model layer (views_dhurb/model) must not import views-pipeline-core; only the single
+# adapter in views_dhurb/manager may (docs/spec.md, section 7).
+dependencies = [
+    "numpy>=1.26,<3",
+    "pandas",
+    "scipy>=1.11,<2",
+    "xgboost>=2",
+    "ngboost>=0.5",
+    "views-frames>=1.10.2,<4",
+    "views-pipeline-core>=3.0.0,<4.0.0",
+]
+
+[project.urls]
+Homepage = "https://github.com/views-platform/views-dhurb"
+Repository = "https://github.com/views-platform/views-dhurb"
+Changelog = "https://github.com/views-platform/views-dhurb/releases"
+
+# Same reason as views-baseline: views-pipeline-core -> viewser -> docker<6 -> pywin32==227
+# has no wheels above cp39, so a universal (win32-including) resolution fails. Bound the
+# dev/CI resolution to Linux; the published wheel stays py3-none-any.
+[tool.uv]
+environments = ["sys_platform == 'linux'"]
+
+[dependency-groups]
+dev = [
+    "pytest>=8.0",
+    "ruff>=0.8",
+]
+
+[tool.hatch.build.targets.wheel]
+packages = ["views_dhurb"]
+
+[tool.hatch.build.targets.sdist]
+include = ["/views_dhurb"]
+
+[tool.pytest.ini_options]
+filterwarnings = ["ignore::DeprecationWarning"]
+
+[tool.ruff]
+line-length = 99
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I"]
