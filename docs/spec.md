@@ -4,10 +4,10 @@
 
 | | |
 |---|---|
-| Status | Draft v0.2, for the maintainer's review (v0.2 folds in the method review of 2026-12-04) |
+| Status | Draft v0.3, for the maintainer's review (v0.2 folds in the method review of 2026-12-04; v0.3 settles OD-1 and adds admin-1) |
 | Date | 2026-12-04 |
 | Owner | Simon Polichinel von der Maase |
-| Level | Country-month (cm) first; PRIO-GRID-month (pgm) later |
+| Level | Country-month (cm) first; admin-1-month and PRIO-GRID-month (pgm) designed for from the start |
 | Governs | Everything under `views_dhurb/` |
 
 **How to read this document.**
@@ -49,7 +49,9 @@ The author of this spec has read the forbidden code. This document therefore des
 Dhurb produces predictive distributions, as S samples per unit-month, of UCDP fatality counts for 1–36 months ahead. It does this for several fatality types (targets) at once, for use in the VIEWS pipeline and its ensembles. It must be at least as good as the conflict-history benchmark on CRPS (§8).
 
 ### 1.2 In scope
-- Country-month level. Grid-month level is designed for (nothing in §4–§7 may assume cm), but it is accepted only after cm.
+- Three spatial levels: country-month (cm), admin-1-month and PRIO-GRID-month (pgm). The urgent need is good distributional models at cm, so cm is built and accepted first. Nothing in §4–§7 may assume cm: admin-1 and pgm must run on the same code with a different `level`.
+  - Admin-1 depends on work outside this repository: views-frames' `SpatialLevel` has only `CM` and `PGM` today (checked 2026-12-04), so an admin-1 level must be added there before Dhurb can output admin-1 frames. The data factory already builds admin-1 units from FAO GAUL level 1.
+  - Acceptance at admin-1 and pgm needs a benchmark at that level; §8 defines acceptance at cm only.
 - The three UCDP violence types as separate targets.
 - Train, evaluate (rolling origin) and forecast run types through views-pipeline-core.
 
@@ -117,7 +119,7 @@ The predecessor model in views-stepshifter has the same high-level structure, an
 
 ### 3.1 Input
 **R-04.** The model reads the pipeline's cached input:
-- a pandas DataFrame with a two-level index (`month_id`, unit). The unit is `country_id` at cm and `priogrid_gid` or `priogrid_id` at pgm. The spatial level is taken from the declared `level`, never from the index name (ADR-003).
+- a pandas DataFrame with a two-level index (`month_id`, unit). The unit is the identifier views-datafactory delivers for the level (at cm the FAO GAUL country code, delivered as `c_id`; at admin-1 the GAUL admin-1 code; at pgm the PRIO-GRID cell id). The spatial level is taken from the declared `level`, never from the index name (ADR-003).
 - columns: the declared target columns, raw counts, non-negative integers; and the declared feature columns, numeric.
 
 **R-05.** Input validation, at entry (ADR-009):
@@ -131,12 +133,18 @@ The predecessor model in views-stepshifter has the same high-level structure, an
 - Targets are raw counts. The `lr_` prefix does not mean "log": scale is declared (ADR-003). Any transform happens inside the model and is inverted before output (views-pipeline-core ADR-055).
 
 ### 3.3 Features
-**OD-1 (open).** Which features Dhurb uses at cm, and from which source.
-- The benchmark's datafactory queryset delivers only the three targets.
-- No views-models datafactory model at cm declares features (checked 2026-12-04; the datafactory models with many features are grid-month only).
-- A viewser cm queryset with conflict history, ACLED, World Bank (WDI), V-Dem and topic-model features exists, but its targets (`lr_ged_*`) are not the benchmark's.
-- The two sources use different country identifiers (checked 2026-12-04): the datafactory benchmark keys countries by the FAO GAUL code (`gaul0_code` renamed to `c_id`), and the viewser cm querysets use VIEWS `country_id`. Combining viewser features with datafactory targets needs an explicit, tested mapping between the two, and R-27 requires the same set of countries as the benchmark.
-- The maintainer decides. Whatever is chosen, R-06 holds.
+**OD-1 (decided by the maintainer, 2026-12-04).**
+
+**R-32. Source.** Every input column, targets and features, comes from views-datafactory, at every level.
+- viewser (the legacy database) is not used. Dhurb does not read it, and does not map its identifiers.
+- Features that exist only in viewser today (for example World Bank WDI) are not used until they are in the data factory, or in the feature factory planned on top of it.
+- Because targets and features come from one source, they share one set of units and one identifier, and no mapping between identifier systems is needed.
+
+**R-33. Version 1 features: the conflict history of the three targets.** The feature set is the three target columns at month t: `lr_sb_best`, `lr_ns_best` and `lr_os_best` (the names are those at cm; other levels use their data-factory names).
+- Every model M(k, s) gets all three, not only its own target's history.
+- A column can therefore be both a target and a feature. As a feature it is always read at month t (R-07); as a target, at month t + s (R-08). A missing value at t is refused (R-05); a missing value at t + s drops the row (R-08).
+- This is a starting point. Features that are not targets will be added later, one experiment at a time, and kept only if they improve the scores on the calibration partition (R-31).
+- The configuration lists features explicitly (R-26), so adding one needs no code change.
 
 **R-07.** Features used to predict month t+s must be observed at or before month t, where t is the last month of the training window or the forecast origin. No feature may use information after t. Red-team tests check this (§9).
 
@@ -315,12 +323,12 @@ The exact class split inside `model/` is the implementer's choice, within ADR-00
 
 | Key | Kind | Rule |
 |---|---|---|
-| `name`, `algorithm` (`"DhurbModel"`), `level` (`"cm"` or `"pgm"`), `creator` | semantic | required by the platform |
+| `name`, `algorithm` (`"DhurbModel"`), `level` (`"cm"` or `"pgm"`, plus the admin-1 value once views-frames defines it), `creator` | semantic | required by the platform |
 | `regression_targets` | semantic | non-empty list of column names |
 | `regression_sample_metrics` | semantic | as for the benchmark: `["CRPS","QS_sample","MCR_sample","Brier_rgs_sample"]` |
 | `steps` = 1…36, `time_steps` = 36, `rolling_origin_stride` = 1 | semantic | platform-required values |
 | `prediction_format` = `"prediction_frame"`, `skip_predictions_delivery` (bool) | semantic | platform-required |
-| `features` | semantic | explicit list of feature columns (OD-1) |
+| `features` | semantic | explicit list of feature columns from the data factory (R-32); in version 1 the three target columns (R-33) |
 | `n_samples` | semantic | positive int; 128 for benchmark comparison (R-14) |
 | `seed` | semantic | int |
 | `min_positive_rows` | semantic | positive int (R-11) |
@@ -366,7 +374,7 @@ Rules:
 - with the same 13 rolling origins;
 - on the same targets and actuals (R-06);
 - with the same S (R-14);
-- on the same set of countries, under the same identifiers (OD-1);
+- on the same set of countries, under the same identifiers (both read from the data factory, R-32);
 - by views-evaluation, with `evaluation_profile = "hydranet_ucdp"`, plus the fair CRPS computed from the same saved draws (R-29).
 
 Reasons:
@@ -402,7 +410,7 @@ Differences in mean CRPS are tested with a conditional predictive ability test (
 
 ### 8.6 Acceptance rule (stated in advance)
 **R-31. Development and acceptance use different partitions.**
-- Every decision taken by looking at results is taken on the **calibration** partition only. This covers OD-1 and OD-3, `min_positive_rows`, `early_stopping_months`, and any recalibration.
+- Every decision taken by looking at results is taken on the **calibration** partition only. This covers adding features (R-33) and OD-3, `min_positive_rows`, `early_stopping_months`, and any recalibration.
 - The **validation** partition is scored once, with the configuration frozen. Any later re-run is labelled as a re-run in the report.
 - Accuracy measured on data used to choose the model is optimistic: ESL ch. 7 C-8159, C-8161; `Harrell1996_MultivariablePrognosticModels` C-7137.
 
@@ -463,7 +471,7 @@ To be entered in `reports/technical_risk_register.md` when the code exists:
 ## 11. Open decisions
 | ID | Decision | Blocks | Default if the maintainer has no preference |
 |---|---|---|---|
-| OD-1 | Feature set and source at cm (§3.3) | implementation | none: must be decided |
+| OD-1 | Feature set and source (§3.3) | — | **Decided 2026-12-04: data factory only; version 1 uses the three targets' own history (R-32, R-33)** |
 | OD-2 | Head scoring rule (R-02) | — | **Decided 2026-12-04: CRPS** |
 | OD-3 | Recalibrate p if the reliability check fails (R-10); decided on the calibration partition (R-31) | after the first calibration-partition run | no recalibration |
 | OD-4 | Restore dependence between draws (Schaake shuffle / ECC) (R-16) | pgm aggregation, ensembles | not in v1 |
