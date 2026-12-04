@@ -4,7 +4,7 @@
 
 | | |
 |---|---|
-| Status | Draft v0.3, for the maintainer's review (v0.2 folds in the method review of 2026-12-04; v0.3 settles OD-1 and adds admin-1) |
+| Status | Draft v0.4, for the maintainer's review (v0.2 folds in the method review of 2026-12-04; v0.3 settles OD-1 and adds admin-1; v0.4 records what the first implementation found: R-15, R-26, §9, OD-6) |
 | Date | 2026-12-04 |
 | Owner | Simon Polichinel von der Maase |
 | Level | Country-month (cm) first; admin-1-month and PRIO-GRID-month (pgm) designed for from the start |
@@ -246,7 +246,7 @@ else:         z_j ~ LogNormal(μ, σ);  y_j = max(1, round_half_to_even(z_j))
 - Equal S does **not** give both models the same penalty. The expected standard CRPS exceeds the true CRPS by E|X − X′|/(2S), which scales with each model's own spread (C-3760; `Leutbecher2019_EnsembleSizeSuboptimal` C-3741). The benchmark issues all-zero draws wherever a country had no violence in the last 12 months, and pays nothing there. Dhurb pays wherever p > 0. The acceptance rule therefore uses the fair CRPS (R-29).
 
 **R-15.** All randomness comes from one declared `seed`.
-- A `numpy.random.SeedSequence(seed)` spawns independent child streams per (target, step, purpose): the classifier's subsampling, the head's subsampling, and the sampler.
+- A `numpy.random.SeedSequence(seed)` spawns independent child streams per (target, step, purpose): the classifier's subsampling, the head's subsampling, and the sampler. The sampler's stream is also keyed by the forecast origin month, so the draws for different origins are independent. The target enters the key by its name, not its position in `regression_targets`, so reordering targets changes no draw.
 - No global random state is used.
 - The same data, configuration and seed must give byte-identical draws.
 
@@ -326,15 +326,15 @@ The exact class split inside `model/` is the implementer's choice, within ADR-00
 | `name`, `algorithm` (`"DhurbModel"`), `level` (`"cm"` or `"pgm"`, plus the admin-1 value once views-frames defines it), `creator` | semantic | required by the platform |
 | `regression_targets` | semantic | non-empty list of column names |
 | `regression_sample_metrics` | semantic | as for the benchmark: `["CRPS","QS_sample","MCR_sample","Brier_rgs_sample"]` |
-| `steps` = 1…36, `time_steps` = 36, `rolling_origin_stride` = 1 | semantic | platform-required values |
+| `steps` = 1…`time_steps`, `time_steps`, `rolling_origin_stride` = 1 | semantic | `steps` must be exactly 1…`time_steps`; platform runs use `time_steps` = 36 (tests use fewer, for speed) |
 | `prediction_format` = `"prediction_frame"`, `skip_predictions_delivery` (bool) | semantic | platform-required |
 | `features` | semantic | explicit list of feature columns from the data factory (R-32); in version 1 the three target columns (R-33) |
 | `n_samples` | semantic | positive int; 128 for benchmark comparison (R-14) |
 | `seed` | semantic | int |
 | `min_positive_rows` | semantic | positive int (R-11) |
 | `early_stopping_months` | tuning | positive int (R-12) |
-| `classifier` | tuning | dict of XGBoost parameters, all stated (R-09) |
-| `head` | tuning | dict of NGBoost parameters: `learning_rate`, `max_stages`, `base_max_depth`, `score` = `"CRPScore"` (R-02); any other value is refused |
+| `classifier` | tuning | dict of XGBoost parameters, all stated (R-09): `max_depth`, `learning_rate`, `subsample`, `max_estimators` (the early-stopping ceiling), `early_stopping_rounds` (patience), `n_jobs`, `eval_metric` = `"logloss"`, `scale_pos_weight` = 1. Any other key is refused |
+| `head` | tuning | dict of NGBoost parameters: `learning_rate`, `max_stages`, `base_max_depth`, `early_stopping_rounds` (patience), `score` = `"CRPScore"` (R-02). Any other key or score is refused |
 | maturity (`config_maturity.py`) | platform | as other views-models models |
 
 ### 7.5 Pipeline adapter
@@ -435,7 +435,8 @@ Tests follow ADR-005: 🟩 green (happy path), 🟫 beige (edge cases), 🟥 red
   - p within ±0.03;
   - P(Y = 1), P(Y = 2) and P(Y = 3) given Y > 0, within ±0.03;
   - the median of the positive part within 10%;
-  - the coverage of central 80% intervals of the positive part within 80% ± 5 points. This checks σ(x), the parameter the head exists to learn.
+  - the coverage of central 80% intervals of the positive part within 80% ± 5 points. This checks σ(x), the parameter the head exists to learn. Coverage is measured with the randomised PIT for counts (`Czado2009_PredictiveAssessmentCountData`): a fixed interval on counts covers more than 80% even under the true model, while the randomised PIT is exactly uniform under it.
+  - The simulated centres are exp(μ) ≥ 4.5. Where most positive counts are 1 or 2, the head does not meet these tolerances (OD-6); a strict expected-failure test records this.
   This is the simulation check SR ch. 12 recommends for mixture models (C-8119); `Marz2019_XGBoostLSS` C-8020 uses coverage on simulated heteroskedastic data the same way.
 - 🟩 **Contract.** `predict` returns one `PredictionFrame` per target, with shape (N, S), float32, the correct identifiers, and keys equal to `regression_targets`.
 - 🟩 **Reproducibility.** Same data, configuration and seed give byte-identical draws (R-15). A different seed gives different draws.
@@ -465,6 +466,7 @@ To be entered in `reports/technical_risk_register.md` when the code exists:
 5. **Observation error in the targets.** UCDP undercounts: `Vesco2026_UnderreportedDeathTollWars` C-113. Scores against noisy truth: `Ferro2017_MeasuringForecastPerformanceObservationError` C-74.
 6. **No parameter uncertainty.** The predictive distribution uses fitted (p, μ, σ) as if they were known. It represents the noise in outcomes, not uncertainty about the fitted model, which is largest where data are sparse: `Kendall2017_WhatUncertaintiesDoWeNeed` C-1609. Expect under-coverage for `ns` and `os` at long steps and at onsets. If §8.4 shows this, it is this limitation, not necessarily the lognormal.
 7. **A single test window.** The 13 origins overlap, so validation is in effect one 48-month window, and a few large months can decide the verdict (§8.2, §8.5).
+8. **Head misfit at small counts (OD-6).** Found by the recovery test on simulated data (2026-12-04): where exp(μ) ≈ 1.6, the fitted σ is biased and P(Y = 1, 2, 3) is off by up to about 0.14. Not yet measured on real data. Registered as C-01.
 
 ---
 
@@ -476,6 +478,7 @@ To be entered in `reports/technical_risk_register.md` when the code exists:
 | OD-3 | Recalibrate p if the reliability check fails (R-10); decided on the calibration partition (R-31) | after the first calibration-partition run | no recalibration |
 | OD-4 | Restore dependence between draws (Schaake shuffle / ECC) (R-16) | pgm aggregation, ensembles | not in v1 |
 | OD-5 | Require significance for `sb` in the acceptance rule (R-29, condition 1) | acceptance | report, do not gate |
+| OD-6 | How the head handles small counts (§10 item 8). The head fits a continuous lognormal by CRPS to integer counts; the sampler rounds and floors at 1. Options: (a) accept and report; (b) fit with an interval-censored CRPS, where count k means the latent draw is in [k − ½, k + ½) and 1 means below 1.5, which matches R-13 exactly and needs a custom ngboost score; (c) dequantised targets, tried and not a fix | the first calibration-partition run | (a), with the share of affected positive months measured |
 
 ---
 
