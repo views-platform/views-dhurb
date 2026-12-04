@@ -9,9 +9,9 @@ natural-gradient distributional boosting head. Part of the VIEWS platform; count
 first, with admin-1-month and PRIO-GRID-month (pgm) designed for from the start. All data come
 from views-datafactory.
 
-**Status: model layer only.** The hurdle model, sampler, configuration contract and frame
-boundary exist and are tested on synthetic data; the views-pipeline-core adapter does not exist
-yet. The full specification is [`docs/spec.md`](docs/spec.md). The implementation is written
+**Status: implemented, not yet run on real data.** The model layer and the views-pipeline-core
+adapter (`DhurbManager`) exist and are tested end to end on synthetic data. Not yet registered in
+views-models, and not yet run on data-factory data. The full specification is [`docs/spec.md`](docs/spec.md). The implementation is written
 from that spec alone, in a clean room: see [`CLAUDE.md`](CLAUDE.md).
 
 ## What the model does (summary of the spec)

@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import logging
 from collections.abc import Mapping
+from importlib.metadata import PackageNotFoundError, version
 from typing import Any
 
 import numpy as np
@@ -16,6 +17,20 @@ from views_dhurb.model.hurdle_model import HurdleModel
 from views_dhurb.model.sampler import Purpose, draw_samples, int_seed, seed_sequence
 
 logger = logging.getLogger(__name__)
+
+# The declarations a fitted model must share with the run that loads it (R-25).
+ARTIFACT_KEYS = ("regression_targets", "steps", "level", "features", "n_samples")
+
+
+class StaleArtifactError(ValueError):
+    """A fitted model does not match the run that tries to use it (R-25)."""
+
+
+def _package_version() -> str:
+    try:
+        return version("views-dhurb")
+    except PackageNotFoundError:  # pragma: no cover - only when run from a bare checkout
+        return "unknown"
 
 
 class DhurbModel:
@@ -60,6 +75,7 @@ class DhurbModel:
         self.boundary = FrameBoundary(self.config.level, self.config.features)
         self.models_: dict[tuple[str, int], HurdleModel] = {}
         self.training_window_: tuple[int, int] | None = None
+        self.package_version_: str | None = None
 
     def fit(self, df: pd.DataFrame) -> DhurbModel:
         cfg = self.config
@@ -110,8 +126,31 @@ class DhurbModel:
                 models[(target, step)] = model
         self.models_ = models
         self.training_window_ = (first_month, last_month)
+        self.package_version_ = _package_version()
         logger.info("Dhurb '%s': fitted %d hurdle models", cfg.name, len(models))
         return self
+
+    def assert_matches(self, config: Mapping[str, Any]) -> None:
+        """Refuse to serve a run whose declarations differ from this model's (R-25).
+
+        Validates ``config`` with the configuration contract, then compares targets,
+        steps, level, features and ``n_samples``. Raises ``StaleArtifactError`` naming
+        every key that differs, with both values, after logging it at ERROR.
+        """
+        run = DhurbConfig.from_mapping(config)
+        differences = [
+            f"{key}: artifact {getattr(self.config, key)!r}, run {getattr(run, key)!r}"
+            for key in ARTIFACT_KEYS
+            if getattr(self.config, key) != getattr(run, key)
+        ]
+        if differences:
+            message = (
+                f"Dhurb artifact '{self.config.name}' (trained on months "
+                f"{self.training_window_}, package {self.package_version_}) does not match "
+                f"the run's configuration: " + "; ".join(differences) + ". Retrain."
+            )
+            logger.error(message)
+            raise StaleArtifactError(message)
 
     def predict(self, df: pd.DataFrame, origin_month: int) -> dict[str, PredictionFrame]:
         cfg = self.config
