@@ -466,7 +466,7 @@ To be entered in `reports/technical_risk_register.md` when the code exists:
 5. **Observation error in the targets.** UCDP undercounts: `Vesco2026_UnderreportedDeathTollWars` C-113. Scores against noisy truth: `Ferro2017_MeasuringForecastPerformanceObservationError` C-74.
 6. **No parameter uncertainty.** The predictive distribution uses fitted (p, μ, σ) as if they were known. It represents the noise in outcomes, not uncertainty about the fitted model, which is largest where data are sparse: `Kendall2017_WhatUncertaintiesDoWeNeed` C-1609. Expect under-coverage for `ns` and `os` at long steps and at onsets. If §8.4 shows this, it is this limitation, not necessarily the lognormal.
 7. **A single test window.** The 13 origins overlap, so validation is in effect one 48-month window, and a few large months can decide the verdict (§8.2, §8.5).
-8. **Head misfit at small counts (OD-6).** Found by the recovery test on simulated data (2026-12-04): where exp(μ) ≈ 1.6, the fitted σ is biased and P(Y = 1, 2, 3) is off by up to about 0.14. Not yet measured on real data. Registered as C-01.
+8. **Head misfit at small counts (OD-6, accepted).** Found by the recovery test on simulated data (2026-12-04): where exp(μ) ≈ 1.6, the fitted σ is biased and P(Y = 1, 2, 3) is off by up to about 0.14. The cost on CRPS is small: on simulated single-region fits, Dhurb's draws scored 0.4–4% above a perfect model where most positives are 1 or 2, and no worse at exp(μ) ≥ 4.5. Drawing without rounding (continuous draws) scored slightly worse than rounding, because the actuals are integers. Registered as C-01, tier 3.
 
 ---
 
@@ -478,7 +478,7 @@ To be entered in `reports/technical_risk_register.md` when the code exists:
 | OD-3 | Recalibrate p if the reliability check fails (R-10); decided on the calibration partition (R-31) | after the first calibration-partition run | no recalibration |
 | OD-4 | Restore dependence between draws (Schaake shuffle / ECC) (R-16) | pgm aggregation, ensembles | not in v1 |
 | OD-5 | Require significance for `sb` in the acceptance rule (R-29, condition 1) | acceptance | report, do not gate |
-| OD-6 | How the head handles small counts (§10 item 8). The head fits a continuous lognormal by CRPS to integer counts; the sampler rounds and floors at 1. Options: (a) accept and report; (b) fit with an interval-censored CRPS, where count k means the latent draw is in [k − ½, k + ½) and 1 means below 1.5, which matches R-13 exactly and needs a custom ngboost score; (c) dequantised targets, tried and not a fix | the first calibration-partition run | (a), with the share of affected positive months measured |
+| OD-6 | How the head handles small counts (§10 item 8) | — | **Decided 2026-12-04: accept and report.** The bias costs 0.4–4% CRPS at small counts on simulated data and nothing at larger counts; an interval-censored score is not worth a custom ngboost score now. Revisit if the PIT at low counts (§8.4) shows it matters on real data |
 
 ---
 

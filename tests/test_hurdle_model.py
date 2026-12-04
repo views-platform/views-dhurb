@@ -138,7 +138,7 @@ def test_recovery_of_known_hurdle_parameters():
     reason=(
         "Known limitation, tracked in the risk register: the head fits a continuous "
         "lognormal to integer counts by CRPS, so where most positives are 1 or 2 its "
-        "sigma is biased and P(Y = 1, 2, 3) is off by up to about 0.14."
+        "sigma is biased and P(Y = 1, 2, 3) is off by up to about 0.14. Accepted (spec OD-6)."
     ),
 )
 def test_recovery_where_most_positive_counts_are_one_or_two():
