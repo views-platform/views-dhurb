@@ -4,7 +4,7 @@
 
 | | |
 |---|---|
-| Status | Draft v0.4, for the maintainer's review (v0.2 folds in the method review of 2026-12-04; v0.3 settles OD-1 and adds admin-1; v0.4 records what the first implementation found: R-15, R-26, §9, OD-6) |
+| Status | Draft v0.5, for the maintainer's review (v0.2 folds in the method review of 2026-12-04; v0.3 settles OD-1 and adds admin-1; v0.4 records what the first implementation found: R-15, R-26, §9, OD-6; v0.5 fixes R-08, R-24 and R-25 from reminder issues #8, #11, #32, #33) |
 | Date | 2026-12-04 |
 | Owner | Simon Polichinel von der Maase |
 | Level | Country-month (cm) first; admin-1-month and PRIO-GRID-month (pgm) designed for from the start |
@@ -165,7 +165,7 @@ The pipeline's partitions and steps:
 For each target k and each step s ∈ {1…36}, Dhurb fits one **hurdle model** M(k, s), giving 3 × 36 = 108 at cm with three targets. All are global: one model pooled over all units (§6.3).
 
 ### 4.1 Training rows
-**R-08.** The training set of M(k, s) pairs features at month t with target k at month t + s, for every unit and every t with t + s ≤ the last training month. Rows where the target at t + s is missing are dropped and counted in the log. Rows where a feature at t is missing are refused under R-05.
+**R-08.** The training set of M(k, s) pairs features at month t with target k at month t + s, for every unit and every t with t + s ≤ the last training month. A pair exists only where the panel has a row for the same unit at both t and t + s, matched by month number, not by row position. Where the unit has no row at t + s (the last s months, or a gap in an unbalanced panel), the pair is dropped and counted in the log. A row that is present but holds a missing or infinite value, in a target or a feature, is refused under R-05, never dropped. (This resolves the earlier conflict between R-05 and R-08.)
 
 ### 4.2 Part 1: occurrence classifier
 **R-09.** An XGBoost binary classifier (`binary:logistic`) estimates p = P(y_{t+s} > 0 | x_t) on all training rows of M(k, s).
@@ -350,7 +350,7 @@ The exact class split inside `model/` is the implementer's choice, within ADR-00
 - `_evaluate_model_artifact_streaming` may be overridden later to cut memory use. It is not required in version 1.
 - Configuration is read via `self.config` / `self.configs`. `config` returns a fresh dict on each access, so anything persisted goes through `self._config_manager.add_config(...)` (pipeline-core ADR-052).
 - The adapter contains no model logic (ADR-001).
-- Package registration in views-models: add `"DhurbModel": "views-dhurb"` to `ALGORITHM_TO_PACKAGE` (`tests/test_algorithm_coherence.py`), and put `views-dhurb` as the first non-comment line of the model's `requirements.txt`.
+- Package registration in views-models: add `"DhurbModel": "views_dhurb"` (the import name, with an underscore) to `ALGORITHM_TO_PACKAGE` (`tests/test_algorithm_coherence.py`), and put `views-dhurb` as the first non-comment line of the model's `requirements.txt`.
 
 ### 7.6 Artifacts
 **R-25.** An artifact is one file holding:
@@ -362,7 +362,9 @@ The exact class split inside `model/` is the implementer's choice, within ADR-00
 Rules:
 - It is named with the platform template `{run_type}_model{suffix}_{YYYYmmdd_HHMMSS}{ext}` (views-pipeline-core `data/constants.py` `MODEL_ARTIFACT_TEMPLATE`).
 - On load, the stored targets, steps, level, features and `n_samples` must equal the run's declared values. If they differ, loading raises (ADR-003, "Known-stale artifacts").
-- The format is pickle or joblib, chosen by the implementer and recorded in the artifact.
+- On load, the artifact's file name must be for the run's run type, and its training window must end at the run's training-partition end and start no earlier than its start. Otherwise loading raises.
+- A different package version is logged at WARNING, not refused: a release that only fixes the adapter or the sampler should not force a retrain. Changes that alter fitted models must say so in their release notes.
+- The format is pickle, with the single suffix `.pkl`: pipeline-core's artifact finder accepts `.pkl` and not `.joblib`, and exactly one suffix.
 
 ---
 

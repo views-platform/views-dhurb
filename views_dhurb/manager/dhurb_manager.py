@@ -11,7 +11,8 @@ from views_frames import PredictionFrame
 from views_pipeline_core.files.utils import generate_model_file_name, read_dataframe
 from views_pipeline_core.managers.model import ForecastingModelManager, ModelPathManager
 
-from views_dhurb.model import DhurbModel
+from views_dhurb.model import DhurbModel, StaleArtifactError
+from views_dhurb.model.dhurb_model import package_version
 
 logger = logging.getLogger(__name__)
 
@@ -44,7 +45,9 @@ class DhurbManager(ForecastingModelManager):
         - Forecasting returns ``{target: PredictionFrame}`` from origin
           ``self._data_loader.month_last``.
         - A loaded artifact is checked against the run's configuration before use, and
-          refused if targets, steps, level, features or ``n_samples`` differ.
+          refused if targets, steps, level, features or ``n_samples`` differ, if its file
+          is for another run type, or if its training window does not end at this run's
+          training-partition end. A different package version is logged at WARNING.
 
     Failure:
         Errors from the model layer propagate unchanged (they are already logged).
@@ -79,10 +82,40 @@ class DhurbManager(ForecastingModelManager):
             logger.error(message)
             raise TypeError(message)
         model.assert_matches(self.config)
+        self._assert_artifact_fits_run(model, path)
         # The pipeline reads the artifact's timestamp from the run configuration.
         self._config_manager.add_config({"timestamp": path.stem[-15:]})
         logger.info("Loaded Dhurb artifact %s", path.name)
         return model
+
+    def _assert_artifact_fits_run(self, model: DhurbModel, path: Path) -> None:
+        """R-25: the artifact is for this run type and was trained on this partition."""
+        run_type = self.config["run_type"]
+        problems = []
+        if not path.name.startswith(f"{run_type}_model"):
+            problems.append(f"its file name {path.name!r} is not for run type {run_type!r}")
+        first, last = (int(m) for m in self._partition()["train"])
+        window = model.training_window_
+        if window is None or window[1] != last or window[0] < first:
+            problems.append(
+                f"it was trained on months {window}, but this run's training partition "
+                f"is {first}..{last}"
+            )
+        if problems:
+            message = f"Dhurb artifact {path.name} cannot serve this run: " + "; ".join(
+                problems
+            ) + ". Retrain."
+            logger.error(message)
+            raise StaleArtifactError(message)
+        installed = package_version()
+        if model.package_version_ != installed:
+            logger.warning(
+                "Dhurb artifact %s was trained with views-dhurb %s; %s is installed. "
+                "Check the release notes for changes to fitted models.",
+                path.name,
+                model.package_version_,
+                installed,
+            )
 
     def _predict_origins(
         self, model: DhurbModel, eval_type: str

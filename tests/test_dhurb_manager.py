@@ -162,3 +162,31 @@ def test_evaluation_draws_are_reproducible_across_loads(trained):
     a = manager._evaluate_model_artifact("standard", "")["lr_os_best"]
     b = manager._evaluate_model_artifact("standard", "")["lr_os_best"]
     assert all(np.array_equal(x.values, y.values) for x, y in zip(a, b))
+
+
+def test_artifact_for_another_run_type_is_refused(trained):
+    """R-25 (#8): a validation run must not silently use a calibration artifact."""
+    tmp_path, _, _ = trained
+    name = next((tmp_path / "artifacts").glob("calibration_model_*.pkl")).name
+    manager = make_manager(tmp_path, make_config(), run_type="validation")
+    with pytest.raises(StaleArtifactError, match="not for run type 'validation'"):
+        manager._evaluate_model_artifact("standard", name)
+
+
+def test_artifact_from_another_training_window_is_refused(trained):
+    """R-25 (#8): a bumped partition invalidates the artifact."""
+    tmp_path, _, _ = trained
+    manager = make_manager(tmp_path, make_config())
+    manager._data_loader.partition_dict = {"train": (100, 179), "test": (180, 194)}
+    with pytest.raises(StaleArtifactError, match="trained on months"):
+        manager._evaluate_model_artifact("standard", "")
+
+
+def test_other_package_version_is_logged_not_refused(trained, caplog, monkeypatch):
+    _, manager, _ = trained
+    import views_dhurb.manager.dhurb_manager as manager_module
+
+    monkeypatch.setattr(manager_module, "package_version", lambda: "999.0.0")
+    with caplog.at_level("WARNING", logger="views_dhurb.manager.dhurb_manager"):
+        manager._forecast_model_artifact("")
+    assert "999.0.0 is installed" in caplog.text
