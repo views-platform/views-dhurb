@@ -1,67 +1,28 @@
-# Class Intent Contracts README
+# Intent Contracts
 
-This directory contains **Intent Contracts** as defined in ADR-006.
+ADR-006 defines intent contracts: what a non-trivial class or interface is for and what it promises. Read ADR-006 for when one is needed and what it contains.
 
-An Intent Contract is a human-readable, unambiguous declaration of:
+## Where a contract lives
 
-- what a non-trivial class is meant to do,
-- what it must never do,
-- its invariants,
-- and its failure semantics.
+**Once.** By default, in the docstring (interface comment) of the class or function. This folder holds a contract only when it needs more than a docstring can hold, for example several examples of misuse or a long list of failure modes. The docstring then points to the file and does not repeat it.
 
-Intent Contracts are architectural artifacts.
-They are not implementation documentation.
+A docstring contract uses the headings of ADR-006, leaving out any that would be empty:
 
----
+```
+Purpose:      what it is for.
+Non-goals:    what it does not do.
+Assumptions:  what must be true of its inputs.
+Guarantees:   what it promises in return.
+Failure:      how it fails when an assumption is broken.
+Caller note:  what a caller must know that the signature does not say.
+```
 
-## When Is an Intent Contract Required?
+## Contracts in this folder
 
-An Intent Contract is mandatory for:
+None yet: there is no code. Contracts will live in docstrings unless one does not fit. The likely first contracts are for the sampler, the hurdle model and the pipeline adapter (ADR-001).
 
-- Core domain classes
-- Architectural boundary classes
-- Orchestration components
-- State-owning components
-- Classes that enforce invariants
-- Classes that modify semantics or transformation
+`validate_docs.sh` checks that each listed file exists.
 
-Trivial value objects and pure utility functions do not require one.
+## If a class changes meaning
 
----
-
-## Structure of an Intent Contract
-
-Each contract must define:
-
-1. Purpose
-2. Responsibility Boundary
-3. Invariants
-4. Explicit Non-Responsibilities
-5. Failure Semantics
-6. Observable Effects (if applicable)
-
-Contracts must be clear enough that:
-
-- Tests (ADR-005) can be derived from them.
-- Architectural violations can be detected.
-- Silicon-based agents cannot reinterpret intent (ADR-007).
-
----
-
-## Active Contracts
-
-No contracts yet. Per ADR-006, a contract lives once: by default in the docstring of the class or function, and in a file here only when it needs more than a docstring can hold.
-
-Likely first candidates, once the code exists: the sampler, the hurdle model and the pipeline adapter (ADR-001).
-
----
-
-## Governance Relationship
-
-Intent Contracts are governed by:
-
-- ADR-006 (Intent Contracts for Non-Trivial Classes)
-- ADR-003 (Authority of Declarations)
-- ADR-005 (Testing Doctrine)
-
-If a class changes meaning, its Intent Contract must be updated.
+The contract changes in the same commit. A change that contradicts the contract without changing it is a bug (ADR-006).
