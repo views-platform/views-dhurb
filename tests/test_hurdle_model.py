@@ -291,3 +291,74 @@ def test_early_stopping_fitting_rows_respect_the_gap(monkeypatch, step):
     for key in ("classifier_holdout", "head_holdout"):
         assert seen[key][:, -1].min() == last - holdout_months + 1
         assert seen[key][:, -1].max() == last
+
+
+def test_library_early_stopping_has_no_hidden_split_and_no_off_by_one():
+    """Pins library behaviour (#23). ngboost makes a random validation split of the
+    training rows when early stopping is set on the constructor and no validation set is
+    passed; Dhurb must never take that path (R-12). And the number of trees or stages
+    kept must be the best iteration + 1, so the refit model equals the probe truncated
+    at its best iteration, not one before or after it."""
+    x, y, unit, month = _small_problem(n_months=80)
+    model = HurdleModel("pin", FAST_CLASSIFIER, FAST_HEAD, 5, 1, 2)
+
+    head = model._make_head(10)
+    assert head.early_stopping_rounds is None  # constructor setting that triggers the split
+    classifier = model._make_classifier(10, early_stopping=False)
+    assert classifier.get_params()["early_stopping_rounds"] is None
+
+    fitting = month <= 80 - 12 - 1
+    holdout = month > 80 - 12
+    pos_fit, pos_ho = fitting & (y > 0), holdout & (y > 0)
+    probe = model._make_head(40)
+    probe.fit(x[pos_fit], y[pos_fit], X_val=x[pos_ho], Y_val=y[pos_ho], early_stopping_rounds=3)
+    best = probe.best_val_loss_itr
+    refit = model._make_head(best + 1).fit(x[pos_fit], y[pos_fit])
+    kept = refit.pred_dist(x[pos_ho])
+    assert np.allclose(kept.mu, probe.pred_dist(x[pos_ho], max_iter=best + 1).mu)
+    if best > 0:
+        assert not np.allclose(kept.mu, probe.pred_dist(x[pos_ho], max_iter=best).mu)
+
+    labels = (y > 0).astype(np.int8)
+    probe_c = model._make_classifier(40, early_stopping=True)
+    holdout_set = [(x[holdout], labels[holdout])]
+    probe_c.fit(x[fitting], labels[fitting], eval_set=holdout_set, verbose=False)
+    n_trees = probe_c.best_iteration + 1
+    refit_c = model._make_classifier(n_trees, early_stopping=False)
+    refit_c.fit(x[fitting], labels[fitting])
+    assert np.allclose(
+        refit_c.predict_proba(x[holdout]),
+        probe_c.predict_proba(x[holdout], iteration_range=(0, n_trees)),
+    )
+
+
+def test_refit_keeps_exactly_the_best_number_of_trees_and_stages(monkeypatch):
+    """R-12: after early stopping, each part is refitted with best iteration + 1 trees or
+    stages: the count at which the holdout score was lowest."""
+    seen = {}
+    real_classifier_fit = hurdle_module.XGBClassifier.fit
+    real_head_fit = hurdle_module.NGBRegressor.fit
+
+    def classifier_fit(self, X, yy, eval_set=None, **kwargs):
+        result = real_classifier_fit(self, X, yy, eval_set=eval_set, **kwargs)
+        if eval_set is not None:
+            seen["best_tree"] = self.best_iteration
+        return result
+
+    def head_fit(self, X, Y, X_val=None, Y_val=None, **kwargs):
+        result = real_head_fit(self, X, Y, X_val=X_val, Y_val=Y_val, **kwargs)
+        if X_val is not None:
+            seen["best_stage"] = self.best_val_loss_itr
+        return result
+
+    monkeypatch.setattr(hurdle_module.XGBClassifier, "fit", classifier_fit)
+    monkeypatch.setattr(hurdle_module.NGBRegressor, "fit", head_fit)
+    x, y, unit, month = _small_problem(n_months=80)
+    model = HurdleModel("count", FAST_CLASSIFIER, FAST_HEAD, 5, 1, 2)
+    model.fit(x, y, unit, month, 80, 12, 1)
+
+    assert model.classifier_.get_params()["n_estimators"] == seen["best_tree"] + 1
+    assert model.head_.n_estimators == seen["best_stage"] + 1
+    assert len(model.head_.base_models) == seen["best_stage"] + 1
+    assert model.diagnostics_.n_trees == seen["best_tree"] + 1
+    assert model.diagnostics_.n_stages == seen["best_stage"] + 1

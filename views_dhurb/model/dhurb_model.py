@@ -26,7 +26,8 @@ class StaleArtifactError(ValueError):
     """A fitted model does not match the run that tries to use it (R-25)."""
 
 
-def _package_version() -> str:
+def package_version() -> str:
+    """The installed views-dhurb version, recorded in every fitted model (R-25)."""
     try:
         return version("views-dhurb")
     except PackageNotFoundError:  # pragma: no cover - only when run from a bare checkout
@@ -126,7 +127,7 @@ class DhurbModel:
                 models[(target, step)] = model
         self.models_ = models
         self.training_window_ = (first_month, last_month)
-        self.package_version_ = _package_version()
+        self.package_version_ = package_version()
         logger.info("Dhurb '%s': fitted %d hurdle models", cfg.name, len(models))
         return self
 
