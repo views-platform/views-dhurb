@@ -88,7 +88,7 @@ Dhurb produces predictive distributions, as S samples per unit-month, of UCDP fa
 | Draw count | 1,000 | S, declared (§5.3) |
 | Evaluation split | country-level ranks, with countries compared by violence observed in the test window (C-8063) | by conflict history *before* the forecast origin (§8.3) |
 | Mixture draws | a fixed share p of the draws from the regressor (C-8059) | a Bernoulli(p) draw per sample (§5.1) |
-| Head scoring rule | CRPS (C-8058) | open: OD-2 |
+| Head scoring rule | CRPS (C-8058) | CRPS (R-02) |
 
 ### 2.3 Behaviour the predecessor showed, which Dhurb must not reproduce
 The predecessor model in views-stepshifter has the same high-level structure, and showed four behaviours that are defects. They are stated here as behaviour, with the literature that rules each out.
@@ -185,12 +185,12 @@ For each target k and each step s ∈ {1…36}, Dhurb fits one **hurdle model** 
   - every distribution parameter gets its own boosting sequence, fitted to the natural gradient of a proper scoring rule: `Duan2020_NGBoost` C-8010, C-8011;
   - the natural gradient is needed to fit several parameters at once: C-8012, C-8014;
   - covariate-dependent width beats a constant width: C-8015.
-- **Scoring rule: OPEN (OD-2), must be decided before implementation.**
+- **Scoring rule: CRPS** (NGBoost's LogNormal CRPS score). Decided by the maintainer on 2026-12-04 (OD-2).
   - Both candidate rules are proper. Fitting by a proper score is consistent, and maximum likelihood is the special case that uses the log score: `Gneiting2007_StrictlyProperScoringRules` C-29, C-34.
   - **The problem with the plain log score here.** NGBoost's log score evaluates the lognormal *density* at the observed count. The targets are integers, and many positives sit on the same value (checked 2026-12-04 on viewser cm data, months 121–456: exactly 1 death in 7% of positive `sb` months, 7% of `ns`, 14.5% of `os`). Where boosting isolates a region of tied counts, the density, and so the score, grows without limit as σ → 0. The early-stopping score has the same flaw, so it does not stop this.
   - The issued forecast is discrete: P(Y = k) = F(k + ½) − F(k − ½) for k ≥ 2, and P(Y = 1) = F(1.5) after the floor (§5.1). A quantiser turns a density into point masses equal to its integral over each bin: `Papoulis2002_ProbabilityRandomVariablesStochasticProcesses_Ch05_FunctionsOneRandomVariable` C-5520. The count log score is the log of that mass, not of the density: `Czado2009_PredictiveAssessmentCountData` C-3562.
-  - **Option (a): CRPS.** NGBoost's LogNormal implements a CRPS score (checked in ngboost 0.6.1, `distns/lognormal.py`). CRPS is bounded, it is the evaluation score (§8.2), and Mittermaier used it (C-8058). Fitting by CRPS gave sharper, better-calibrated distributions than maximum likelihood in `Gneiting2005_EMOS` C-3554.
-  - **Option (b): log score on dequantised targets.** Fit and early-stop on y + u, with u ~ Uniform(−½, ½) drawn from the R-15 seed stream. The round-and-floor sampler then inverts the fit, and the score is bounded.
+  - **Why CRPS.** NGBoost's LogNormal implements a CRPS score (checked in ngboost 0.6.1, `distns/lognormal.py`), so no new code is needed. CRPS does not reward a vanishing σ at tied counts. It is the evaluation score (§8.2), and Mittermaier used it (C-8058). Fitting by CRPS gave sharper, better-calibrated distributions than maximum likelihood in `Gneiting2005_EMOS` C-3554.
+  - **Rejected alternative:** the log score on dequantised targets (y + u, u ~ Uniform(−½, ½)). It also removes the unbounded score, but it still trains on a different score from the one used to evaluate.
 - **Base learner:** depth-3 regression trees, as in C-8013. The number of boosting stages is chosen by early stopping on the holdout value of the chosen score (R-12). Initial `learning_rate` 0.01, ceiling 2,000 stages.
 - **Why a lognormal, and its known limits:**
   - The lognormal's mean is exp(μ + σ²/2), not exp(μ), so the mean depends on σ. In general, exp(E ln y) ≠ E y: `Manning1999_EstimatingLogModels` C-808.
@@ -326,7 +326,7 @@ The exact class split inside `model/` is the implementer's choice, within ADR-00
 | `min_positive_rows` | semantic | positive int (R-11) |
 | `early_stopping_months` | tuning | positive int (R-12) |
 | `classifier` | tuning | dict of XGBoost parameters, all stated (R-09) |
-| `head` | tuning | dict of NGBoost parameters: `learning_rate`, `max_stages`, `base_max_depth`, `score` = `"LogScore"` (R-02; OD-2) |
+| `head` | tuning | dict of NGBoost parameters: `learning_rate`, `max_stages`, `base_max_depth`, `score` = `"CRPScore"` (R-02); any other value is refused |
 | maturity (`config_maturity.py`) | platform | as other views-models models |
 
 ### 7.5 Pipeline adapter
@@ -402,7 +402,7 @@ Differences in mean CRPS are tested with a conditional predictive ability test (
 
 ### 8.6 Acceptance rule (stated in advance)
 **R-31. Development and acceptance use different partitions.**
-- Every decision taken by looking at results is taken on the **calibration** partition only. This covers OD-1 to OD-3, `min_positive_rows`, `early_stopping_months`, and any recalibration.
+- Every decision taken by looking at results is taken on the **calibration** partition only. This covers OD-1 and OD-3, `min_positive_rows`, `early_stopping_months`, and any recalibration.
 - The **validation** partition is scored once, with the configuration frozen. Any later re-run is labelled as a re-run in the report.
 - Accuracy measured on data used to choose the model is optimistic: ESL ch. 7 C-8159, C-8161; `Harrell1996_MultivariablePrognosticModels` C-7137.
 
@@ -435,7 +435,7 @@ Tests follow ADR-005: 🟩 green (happy path), 🟫 beige (edge cases), 🟥 red
 - 🟫 **Sampler limits.** p = 0 gives all-zero draws; p = 1 gives all draws ≥ 1; draws are never negative (R-13, R-17).
 - 🟫 **Configuration refusals.** Each required key in R-26, missing or invalid, is refused with a message naming the key.
 - 🟫 **Too few positives.** A target with fewer than `min_positive_rows` positive rows, in the fitting set or in the early-stopping holdout, raises (R-11).
-- 🟫 **Tied ones.** In one covariate region, every positive count is 1. The fitted σ(x) there stays above a declared floor, and the holdout score stays finite (R-02).
+- 🟫 **Tied ones.** In one covariate region, every positive count is 1. The fitted σ(x) there stays positive and finite, and the holdout CRPS stays finite (R-02).
 - 🟫 **One unit, one target.** A single-unit panel and a single-target configuration work.
 - 🟥 **Bad input.** NaN or infinite features or targets are refused (R-05).
 - 🟥 **Leakage.** A feature set that includes the target at t + s, or anything after t, is caught. The test plants such a column and checks that held-out skill is not suspiciously perfect, or, better, that the frame boundary's time alignment is exactly t → t + s (R-07, R-08).
@@ -464,7 +464,7 @@ To be entered in `reports/technical_risk_register.md` when the code exists:
 | ID | Decision | Blocks | Default if the maintainer has no preference |
 |---|---|---|---|
 | OD-1 | Feature set and source at cm (§3.3) | implementation | none: must be decided |
-| OD-2 | Head scoring rule: (a) CRPS, or (b) log score on dequantised targets (R-02) | implementation | none: must be decided |
+| OD-2 | Head scoring rule (R-02) | — | **Decided 2026-12-04: CRPS** |
 | OD-3 | Recalibrate p if the reliability check fails (R-10); decided on the calibration partition (R-31) | after the first calibration-partition run | no recalibration |
 | OD-4 | Restore dependence between draws (Schaake shuffle / ECC) (R-16) | pgm aggregation, ensembles | not in v1 |
 | OD-5 | Require significance for `sb` in the acceptance rule (R-29, condition 1) | acceptance | report, do not gate |
