@@ -41,4 +41,6 @@ contact with pipeline-core to one file (spec section 7).
 - Branches: `main` (releases), `development` (integration), feature branches into `development`.
 - Merging a PR needs the maintainer's OK.
 - Tests: pytest; lint: `uvx ruff check .`; CI is `.github/workflows/run_tests.yml`.
+- Releases: follow `docs/guides/publishing-to-pypi.md` (TestPyPI first, then PyPI). A
+  release needs the maintainer's OK.
 - Resource limits on the maintainer's machine: at most 4 workers, one heavy experiment at a time.
