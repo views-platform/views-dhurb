@@ -1,0 +1,163 @@
+name: Publish Package
+
+# Publishes views-dhurb: TestPyPI first, checked there, then real PyPI.
+# Auth is Trusted Publishing (OIDC): this repository stores NO API token.
+# The procedure around this workflow is docs/guides/publishing-to-pypi.md. Read it first.
+#
+# Modelled on views-hydranet's publish_package.yml (TestPyPI inside the workflow, so the
+# rehearsal cannot be skipped on the release that matters), with one addition: the check
+# downloads the wheel back from TestPyPI, proves it is byte-identical to the one built here,
+# and installs it WITH its dependencies from real PyPI, then fits and predicts with it.
+#
+# ONE-TIME SETUP: two pending publishers, one per site (they are separate services):
+#   https://test.pypi.org/manage/account/publishing/
+#   https://pypi.org/manage/account/publishing/
+#   Both: Project views-dhurb | Owner views-platform | Repository views-dhurb
+#         Workflow publish_package.yml | Environment (leave blank)
+
+on:
+  release:
+    types: [published]
+  # A manual run is ALWAYS a rehearsal: it stamps a throwaway X.Y.Z.devN version, goes to
+  # TestPyPI, checks it there and stops. There is deliberately no input that lets a manual run
+  # reach real PyPI. Real publication happens only through a published GitHub Release.
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  id-token: write      # mints the OIDC token for Trusted Publishing
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262  # v4
+
+      - name: Install uv (+ Python 3.11)
+        uses: astral-sh/setup-uv@d4b2f3b6ecc6e67c4457f6d3e41ec42d3d0fcb86  # v5
+        with:
+          python-version: "3.11"
+          # Pinned: the --check-url skip-on-identical / fail-on-different behaviour below is
+          # uv's, and views-hydranet verified it on this version.
+          version: "0.8.13"
+
+      - name: Read the version being published
+        id: ver
+        run: |
+          v=$(uv run --no-project --python 3.11 python -c "import tomllib; print(tomllib.load(open('pyproject.toml','rb'))['project']['version'])")
+          echo "version=$v" >> "$GITHUB_OUTPUT"
+          if [ "${{ github.event_name }}" = "release" ]; then
+            echo "publish_version=$v" >> "$GITHUB_OUTPUT"
+            echo "publishing views-dhurb $v"
+          else
+            echo "publish_version=$v.dev${{ github.run_number }}" >> "$GITHUB_OUTPUT"
+            echo "rehearsing views-dhurb $v as $v.dev${{ github.run_number }}"
+          fi
+
+      - name: Guard — the tag must equal the pyproject version
+        if: github.event_name == 'release'
+        run: |
+          tag="${{ github.event.release.tag_name }}"
+          ver="${{ steps.ver.outputs.version }}"
+          [ "${tag#v}" = "$ver" ] || {
+            echo "::error::tag $tag and pyproject version $ver disagree; one of them is wrong"
+            exit 1
+          }
+          echo "tag guard OK: $tag == v$ver"
+
+      # Falls back to 0.0.0 when the package is not on PyPI yet, so the first release passes.
+      - name: Guard — the version must be newer than the one on PyPI
+        if: github.event_name == 'release'
+        run: |
+          uv run --no-project --python 3.11 --with packaging python - <<'PY'
+          import json, tomllib, urllib.error, urllib.request
+          from packaging.version import parse
+          new = tomllib.load(open("pyproject.toml", "rb"))["project"]["version"]
+          try:
+              cur = json.load(urllib.request.urlopen(
+                  "https://pypi.org/pypi/views-dhurb/json"))["info"]["version"]
+          except urllib.error.HTTPError as e:
+              if e.code != 404:
+                  raise
+              cur = "0.0.0"   # not on PyPI yet: anything is newer
+          if not parse(new) > parse(cur):
+              raise SystemExit(f"pyproject version {new} must be > PyPI's {cur}; bump it first")
+          print(f"version guard OK: {new} > {cur}")
+          PY
+
+      # A rehearsal never uploads at a release version: PEP 440 orders X.Y.Z.devN before X.Y.Z,
+      # and TestPyPI never lets a version be uploaded twice.
+      - name: Rehearsal — stamp a throwaway .devN version
+        if: github.event_name != 'release'
+        run: |
+          uv run --no-project --python 3.11 python - <<'PY'
+          import re, pathlib
+          p = pathlib.Path("pyproject.toml")
+          new, n = re.subn(r'^version = "([^"]+)"$',
+                           'version = "\\1.dev${{ github.run_number }}"',
+                           p.read_text(), count=1, flags=re.M)
+          if n != 1:
+              raise SystemExit("no [project] version line to stamp")
+          p.write_text(new)
+          PY
+          grep -m1 '^version = ' pyproject.toml
+
+      - name: Build
+        run: |
+          uv build
+          ls -l dist/
+          uv run --no-project --python 3.11 --with twine twine check dist/*
+
+      # --check-url: a byte-identical file already on TestPyPI is skipped (so a re-run works);
+      # a different file under the same name is a hard error.
+      - name: Publish to TestPyPI (Trusted Publishing, no token)
+        run: |
+          uv publish \
+            --publish-url https://test.pypi.org/legacy/ \
+            --check-url https://test.pypi.org/simple/ \
+            --trusted-publishing always
+
+      # Download only the views-dhurb wheel from TestPyPI (--no-deps): TestPyPI does not host our
+      # dependencies, and anyone can upload a package under their names there.
+      # Retried: the TestPyPI index can lag the upload by about a minute.
+      - name: Download the wheel back from TestPyPI
+        run: |
+          v="${{ steps.ver.outputs.publish_version }}"
+          for attempt in 1 2 3 4 5; do
+            if uvx --python 3.11 pip download --no-deps --no-cache-dir \
+                 --index-url https://test.pypi.org/simple/ \
+                 --dest /tmp/from-testpypi "views-dhurb==$v"; then
+              break
+            fi
+            if [ "$attempt" = 5 ]; then
+              echo "::error::views-dhurb==$v not downloadable from TestPyPI after 5 attempts"
+              exit 1
+            fi
+            echo "attempt $attempt: not on the index yet, waiting 20 s"
+            sleep 20
+          done
+          built=$(sha256sum dist/*.whl | cut -d' ' -f1)
+          fetched=$(sha256sum /tmp/from-testpypi/*.whl | cut -d' ' -f1)
+          [ "$built" = "$fetched" ] || {
+            echo "::error::the wheel on TestPyPI ($fetched) is not the wheel built here ($built)"
+            exit 1
+          }
+          echo "OK: the TestPyPI wheel is byte-identical to the built one ($built)"
+
+      # The TestPyPI wheel, its dependencies from real PyPI only, in a fresh environment.
+      - name: Install it with its dependencies and check its contract
+        run: |
+          uv venv /tmp/verify --python 3.11
+          uv pip install --python /tmp/verify/bin/python /tmp/from-testpypi/*.whl
+          /tmp/verify/bin/python -I .github/scripts/wheel_contract.py \
+            --version "${{ steps.ver.outputs.publish_version }}"
+
+      - name: Publish to PyPI (Trusted Publishing, no token)
+        if: github.event_name == 'release'
+        run: uv publish --trusted-publishing always
+
+      - name: Manual run — stopping before real PyPI
+        if: github.event_name != 'release'
+        run: |
+          echo "Rehearsal complete. Nothing was published to real PyPI."
+          echo "To publish for real, publish a GitHub Release from a vX.Y.Z tag on main."
