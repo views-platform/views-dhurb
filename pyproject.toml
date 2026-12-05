@@ -4,7 +4,7 @@ build-backend = "hatchling.build"
 
 [project]
 name = "views-dhurb"
-version = "0.0.0"
+version = "0.1.0"
 description = "Dhurb (Distributional HURdle Boosting): a direct multi-step, multi-target hurdle model for zero-inflated conflict fatality counts, with a gradient-boosted classifier and a natural-gradient distributional boosting head. Emits views-frames PredictionFrames."
 authors = [
     { name = "Simon Polichinel von der Maase", email = "simmaa@prio.org" },
