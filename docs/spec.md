@@ -4,7 +4,7 @@
 
 | | |
 |---|---|
-| Status | Draft v0.5, for the maintainer's review (v0.2 folds in the method review of 2026-12-04; v0.3 settles OD-1 and adds admin-1; v0.4 records what the first implementation found: R-15, R-26, §9, OD-6; v0.5 fixes R-08, R-24 and R-25 from reminder issues #8, #11, #32, #33) |
+| Status | Draft v0.6, for the maintainer's review (v0.2 folds in the method review of 2026-12-04; v0.3 settles OD-1 and adds admin-1; v0.4 records what the first implementation found: R-15, R-26, §9, OD-6; v0.5 fixes R-08, R-24 and R-25 from reminder issues #8, #11, #32, #33; v0.6, 2026-12-07, sets R-09's initial `subsample` and tree ceiling to those of the first calibration run) |
 | Date | 2026-12-04 |
 | Owner | Simon Polichinel von der Maase |
 | Level | Country-month (cm) first; admin-1-month and PRIO-GRID-month (pgm) designed for from the start |
@@ -176,7 +176,7 @@ For each target k and each step s ∈ {1…36}, Dhurb fits one **hurdle model** 
   - C-8104: subsampling;
   - `Chen2016_XGBoost` C-1485, C-1486.
 - Binomial deviance, not exponential loss, for robustness to label noise: ESL ch. 10 C-8100.
-- All XGBoost parameters are declared (§7.4). Initial values: `max_depth` 4, `learning_rate` 0.05, `subsample` 0.5, `n_estimators` chosen by early stopping (R-12) with a ceiling of 1,000.
+- All XGBoost parameters are declared (§7.4). Initial values: `max_depth` 4, `learning_rate` 0.05, `subsample` 0.8, `n_estimators` chosen by early stopping (R-12) with a ceiling of 2,000. (v0.6: these are the values of the first calibration run, amber_heron, 2026-12-07; v0.5 said `subsample` 0.5 and a ceiling of 1,000. The calibration results were produced with 0.8 and 2,000, so the spec follows them. Like every value, they are frozen before the validation run, R-31.)
 - **p is used raw (R-10), so nothing may distort it:**
   - early stopping uses log loss (`eval_metric = "logloss"`), never AUC or error rate. Rank measures do not see calibration: `Harrell1996_MultivariablePrognosticModels` C-7135;
   - `scale_pos_weight` = 1, and no class resampling or weighting. Rebalancing shifts the predicted probabilities: `HeGarcia2009_LearningFromImbalancedData` C-2848; `King2001_RareEventsLogit` C-2648.
