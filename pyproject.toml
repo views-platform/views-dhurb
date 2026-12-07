@@ -50,6 +50,12 @@ dev = [
     "pytest>=8.0",
     "ruff>=0.8",
 ]
+notebooks = [
+    "ipykernel>=7.4.0",
+    "jupyterlab>=4.6.7",
+    "matplotlib>=3.11.2",
+    "nbconvert>=7.17.2",
+]
 
 [tool.hatch.build.targets.wheel]
 packages = ["views_dhurb"]
