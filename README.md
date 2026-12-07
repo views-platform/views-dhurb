@@ -1,4 +1,17 @@
+<div style="width: 100%; max-width: 1500px; height: 400px; overflow: hidden; position: relative;">
+  <img src="https://github.com/user-attachments/assets/1ec9e217-508d-4b10-a41a-08dface269c7" alt="VIEWS Twitter Header" style="position: absolute; top: -50px; width: 100%; height: auto;">
+</div>
+
 # views-dhurb
+
+**Dhurb builds on:**
+
+- Hegre, H., Vesco, P., Colaresi, M., et al. (2025). The 2023/24 VIEWS Prediction Challenge:
+  Predicting the Number of Fatalities in Armed Conflict, with Uncertainty. *Journal of Peace
+  Research*, 62(6), 2070–2087. https://doi.org/10.1177/00223433241300862
+- Mittermaier, D., Bohne, T., Hofer, M., & Racek, D. (2025). Forests of Uncertaint(r)ees: Using
+  tree-based ensembles to estimate probability distributions of future conflict. arXiv
+  preprint arXiv:2512.06210. https://doi.org/10.48550/arXiv.2512.06210
 
 > **Intellectual credit.** All intellectual credit for Dhurb goes to **Håvard Hegre** and
 > **Daniel Mittermaier**, with contributions from **Sun** and **Pinheiro**.
@@ -9,10 +22,16 @@ natural-gradient distributional boosting head. Part of the VIEWS platform; count
 first, with admin-1-month and PRIO-GRID-month (pgm) designed for from the start. All data come
 from views-datafactory.
 
-**Status: implemented, not yet run on real data.** The model layer and the views-pipeline-core
-adapter (`DhurbManager`) exist and are tested end to end on synthetic data. Not yet registered in
-views-models, and not yet run on data-factory data. The full specification is [`docs/spec.md`](docs/spec.md). The implementation is written
-from that spec alone, in a clean room: see [`CLAUDE.md`](CLAUDE.md).
+**Status: implemented and run once on real data, not yet released.** The model layer and the
+views-pipeline-core adapter (`DhurbManager`) are tested end to end on synthetic data. The model
+`amber_heron` is registered in views-models (development branch) and has completed one
+calibration run on data-factory data, from a local development install. views-dhurb is not yet
+on PyPI. The acceptance test on the validation partition (spec R-29) has not been run.
+
+The full specification is [`docs/spec.md`](docs/spec.md). The implementation is written from
+that spec alone, in a clean room: see [`CLAUDE.md`](CLAUDE.md). Notebooks in
+[`notebooks/`](notebooks/) show the forecasts as maps and timelines, and evaluate them beyond
+CRPS against simple baselines and the benchmark model `ashen_condor`.
 
 ## What the model does (summary of the spec)
 
@@ -30,3 +49,9 @@ views-pipeline-core and scored by views-evaluation.
 ## License
 
 MIT, see [LICENSE](LICENSE).
+
+---
+
+<p align="center">
+  <img src="https://raw.githubusercontent.com/views-platform/docs/main/images/views_funders.png" alt="Views Funders" width="80%">
+</p>
