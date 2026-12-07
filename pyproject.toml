@@ -44,6 +44,8 @@ Changelog = "https://github.com/views-platform/views-dhurb/releases"
 # dev/CI resolution to Linux; the published wheel stays py3-none-any.
 [tool.uv]
 environments = ["sys_platform == 'linux'"]
+# The notebooks group is synced by default, so a plain `uv sync` keeps Jupyter in .venv.
+default-groups = ["dev", "notebooks"]
 
 [dependency-groups]
 dev = [
@@ -55,6 +57,7 @@ notebooks = [
     "jupyterlab>=4.6.7",
     "matplotlib>=3.11.2",
     "nbconvert>=7.17.2",
+    "views-baseline>=1.0.2,<2.0.0",
 ]
 
 [tool.hatch.build.targets.wheel]
