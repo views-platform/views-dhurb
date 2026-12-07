@@ -15,6 +15,19 @@
   tree-based ensembles to estimate probability distributions of future conflict. arXiv
   preprint arXiv:2512.06210. https://doi.org/10.48550/arXiv.2512.06210
 
+**Related package.** Dhurb is closely related to Daniel Mittermaier's
+[views-skstepshifter](https://github.com/views-platform/views-skstepshifter). Dhurb's model is
+close to one skstepshifter configuration: the distributional hurdle model
+(`SkDistributionalHurdleModel`) with an XGBoost classifier and an NGBoost regressor (LogNormal,
+fitted by CRPS). It differs in three ways:
+
+- each draw is zero with probability 1 − *p*, where skstepshifter keeps a fixed number,
+  round(*p* · S), of non-zero draws;
+- positive draws are random lognormal draws, where skstepshifter uses evenly spaced quantiles;
+- both parts stop early on a time-ordered holdout and are then refitted on all training rows,
+  where skstepshifter's classifier does not stop early and its NGBoost regressor can stop early
+  only on a random share of the training rows.
+
 > **Intellectual credit.** All intellectual credit for Dhurb goes to **Håvard Hegre** and
 > **Daniel Mittermaier**, with contributions from **Xiaolong Sun** and **Dylan Dornin Pinheiro**.
 
