@@ -39,7 +39,8 @@ contact with pipeline-core to one file (spec section 7).
 ## Working conventions
 
 - Branches: `main` (releases), `development` (integration), feature branches into `development`.
-- Merging a PR needs the maintainer's OK.
+- Merging a PR into `development` needs no OK during the set-up phase (maintainer, 2026-12-07).
+  Merging into `main`, and every release, needs the maintainer's OK.
 - Tests: pytest; lint: `uvx ruff check .`; CI is `.github/workflows/run_tests.yml`.
 - Releases: follow `docs/guides/publishing-to-pypi.md` (TestPyPI first, then PyPI). A
   release needs the maintainer's OK.
