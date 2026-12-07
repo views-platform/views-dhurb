@@ -15,6 +15,39 @@
   tree-based ensembles to estimate probability distributions of future conflict. arXiv
   preprint arXiv:2512.06210. https://doi.org/10.48550/arXiv.2512.06210
 
+**Also inspired by** other two-part (hurdle) models for zero-heavy outcomes, in conflict
+forecasting and beyond:
+
+- Fritz, C., Dworschak, C., & Mehrl, M. (2024). Predicting uncertainty in stages: Using a
+  semiparametric hierarchical hurdle model for predicting distributions of conflict fatalities.
+  Contribution to the 2023/24 VIEWS Prediction Challenge.
+  https://viewsforecasting.org/wp-content/uploads/Fritz_VIEWSPredictionChallenge2023.pdf
+- Muchlinski, D., & Thornhill, C. (2024). A zero-inflated Poisson generalized additive model for
+  forecasting conflict fatalities. Contribution to the 2023/24 VIEWS Prediction Challenge.
+  https://viewsforecasting.org/wp-content/uploads/Muchlinski_VIEWSPredictionChallenge2023.pdf
+- Bodentien, T., & Rüter, L. (2024). Forecasting monthly fatalities via a negative binomial
+  distribution and comparison with a hurdle model and neural networks. Contribution to the
+  2023/24 VIEWS Prediction Challenge.
+  https://viewsforecasting.org/wp-content/uploads/Bodentien_VIEWSPredictionChallenge2023.pdf
+- Randahl, D., & Vegelius, J. (2024). Forecasting fatalities from state based conflicts using
+  Markov models. Contribution to the 2023/24 VIEWS Prediction Challenge.
+  https://viewsforecasting.org/wp-content/uploads/Randahl_VIEWSPredictionChallenge2023.pdf
+- Hastie, T., Tibshirani, R., & Friedman, J. (2009). *The Elements of Statistical Learning*
+  (2nd ed.), Section 10.14.2: a two-part model of fish catch with boosted trees, from models by
+  J. Leathwick and J. Elith. Springer.
+- Croston, J. D. (1972). Forecasting and stock control for intermittent demands. *Operational
+  Research Quarterly*, 23(3), 289–303. https://doi.org/10.1057/jors.1972.50
+- März, A. (2019). XGBoostLSS – An extension of XGBoost to probabilistic forecasting. arXiv
+  preprint arXiv:1907.03178. https://doi.org/10.48550/arXiv.1907.03178
+- März, A., & Kneib, T. (2022). Distributional Gradient Boosting Machines. arXiv preprint
+  arXiv:2204.00778. https://doi.org/10.48550/arXiv.2204.00778
+- So, B. (2023). Enhanced gradient boosting for zero-inflated insurance claims and comparative
+  analysis of CatBoost, XGBoost, and LightGBM. arXiv preprint arXiv:2307.07771.
+  https://doi.org/10.48550/arXiv.2307.07771
+- Chevalier, D., & Côté, M.-P. (2024). From point to probabilistic gradient boosting for claim
+  frequency and severity prediction. arXiv preprint arXiv:2412.14916.
+  https://doi.org/10.48550/arXiv.2412.14916
+
 **Related package.** Dhurb is closely related to Daniel Mittermaier's
 [views-skstepshifter](https://github.com/views-platform/views-skstepshifter). Dhurb's model is
 close to one skstepshifter configuration: the distributional hurdle model
