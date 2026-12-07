@@ -14,7 +14,7 @@
   preprint arXiv:2512.06210. https://doi.org/10.48550/arXiv.2512.06210
 
 > **Intellectual credit.** All intellectual credit for Dhurb goes to **Håvard Hegre** and
-> **Daniel Mittermaier**, with contributions from **Sun** and **Pinheiro**.
+> **Daniel Mittermaier**, with contributions from **Xiaolong Sun** and **Dylan Dornin Pinheiro**.
 
 **Dhurb** (Distributional HURdle Boosting): a direct multi-step, multi-target hurdle model for
 zero-inflated conflict fatality counts, with a gradient-boosted classifier and a
