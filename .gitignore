@@ -215,3 +215,7 @@ reports/
 
 # graphify generated output
 graphify-out/
+
+# uv's lock file is not committed, as in the other views-platform packages (views-baseline,
+# views-hydranet, views-evaluation, views-pipeline-core).
+uv.lock
