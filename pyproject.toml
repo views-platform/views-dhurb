@@ -4,7 +4,7 @@ build-backend = "hatchling.build"
 
 [project]
 name = "views-dhurb"
-version = "0.0.0"
+version = "0.1.0"
 description = "Dhurb (Distributional HURdle Boosting): a direct multi-step, multi-target hurdle model for zero-inflated conflict fatality counts, with a gradient-boosted classifier and a natural-gradient distributional boosting head. Emits views-frames PredictionFrames."
 authors = [
     { name = "Simon Polichinel von der Maase", email = "simmaa@prio.org" },
@@ -44,11 +44,20 @@ Changelog = "https://github.com/views-platform/views-dhurb/releases"
 # dev/CI resolution to Linux; the published wheel stays py3-none-any.
 [tool.uv]
 environments = ["sys_platform == 'linux'"]
+# The notebooks group is synced by default, so a plain `uv sync` keeps Jupyter in .venv.
+default-groups = ["dev", "notebooks"]
 
 [dependency-groups]
 dev = [
     "pytest>=8.0",
     "ruff>=0.8",
+]
+notebooks = [
+    "ipykernel>=7.4.0",
+    "jupyterlab>=4.6.7",
+    "matplotlib>=3.11.2",
+    "nbconvert>=7.17.2",
+    "views-baseline>=1.0.2,<2.0.0",
 ]
 
 [tool.hatch.build.targets.wheel]

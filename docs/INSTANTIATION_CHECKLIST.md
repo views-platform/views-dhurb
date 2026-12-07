@@ -33,8 +33,8 @@ Use this checklist when bootstrapping a new project from base_docs templates.
 
 ## CICs
 
-- [x] Replace placeholder active contracts list in `CICs/README.md` with your project's contracts
-- [ ] Create intent contracts for your project's non-trivial classes using `CICs/cic_template.md`
+- [x] In `CICs/README.md`, list the contract files, or write that all contracts are in docstrings
+- [ ] Write each intent contract once: in the docstring by default, in a `CICs/` file (from `cic_template.md`) only when it does not fit
 
 ---
 
@@ -63,4 +63,4 @@ Use this checklist when bootstrapping a new project from base_docs templates.
 
 ---
 
-Instantiated for views-dhurb on 2026-12-04 from base_docs at brain commit db0f9d0 (init-base-docs skill at skills commit 448db11). Open: ADR-006 contracts and CICs (no classes yet); the Compliance line for ADRs that the code does not yet follow is not needed while there is no code.
+Instantiated for views-dhurb on 2026-12-04 from base_docs at brain commit db0f9d0, with the CICs folder updated to 9c1ef38 (docstring-first) (init-base-docs skill at skills commit 448db11). Open: ADR-006 contracts and CICs (no classes yet); the Compliance line for ADRs that the code does not yet follow is not needed while there is no code.
