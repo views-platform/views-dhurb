@@ -6,6 +6,8 @@
 
 **Dhurb builds on:**
 
+- Hegre, H. (2024). SHURF: A hurdle random forest armed conflict prediction model accounting
+  for uncertainty. Paper presented to the PACE Workshop, 7–8 March 2024, Dublin.
 - Hegre, H., Vesco, P., Colaresi, M., et al. (2025). The 2023/24 VIEWS Prediction Challenge:
   Predicting the Number of Fatalities in Armed Conflict, with Uncertainty. *Journal of Peace
   Research*, 62(6), 2070–2087. https://doi.org/10.1177/00223433241300862
