@@ -17,6 +17,7 @@ from pathlib import Path
 import matplotlib.pyplot as plt
 import numpy as np
 import pandas as pd
+from dhurb_eval import dhurb_frames
 from matplotlib.colors import Normalize
 
 TARGET_LABELS = {
@@ -59,14 +60,14 @@ def load_run(model_dir: Path, run_type: str = "calibration") -> Run:
 # ---- forecasting --------------------------------------------------------------------------------
 
 
-def forecast_summary(run: Run, origin: int) -> dict[str, pd.DataFrame]:
-    """Forecast from ``origin`` and summarise the draws per (month, country).
+def forecast_summary(frames: dict, origin: int) -> dict[str, pd.DataFrame]:
+    """Summarise one origin's draws per (month, country).
 
-    Returns ``{target: DataFrame}`` indexed by (month_id, country_id) with columns ``mean``,
+    ``frames`` is ``{target: PredictionFrame}``, as ``DhurbModel.predict`` returns it. Returns
+    ``{target: DataFrame}`` indexed by (month_id, country_id) with columns ``mean``,
     ``q05`` ... ``q95`` (quantiles of the draws), ``p_any`` (share of draws above zero) and
     ``step``.
     """
-    frames = run.model.predict(run.panel, origin)
     out = {}
     for target, frame in frames.items():
         draws = np.asarray(frame.values, dtype=float)
@@ -87,19 +88,13 @@ def forecast_summary(run: Run, origin: int) -> dict[str, pd.DataFrame]:
 
 
 def forecasts_by_origin(run: Run, origins: list[int], cache_dir: Path) -> dict[int, dict]:
-    """``forecast_summary`` for several origins, cached on disk per artifact and origin."""
-    cache_dir.mkdir(parents=True, exist_ok=True)
-    result = {}
-    for origin in origins:
-        path = cache_dir / f"{run.artifact.stem}_origin{origin}.pkl"
-        if path.exists():
-            with open(path, "rb") as f:
-                result[origin] = pickle.load(f)
-            continue
-        result[origin] = forecast_summary(run, origin)
-        with open(path, "wb") as f:
-            pickle.dump(result[origin], f)
-    return result
+    """``forecast_summary`` for several origins.
+
+    The forecasts themselves come from ``dhurb_eval.dhurb_frames``, which caches them on disk
+    per artifact and origin, so every notebook shares one forecast per origin.
+    """
+    frames = dhurb_frames(run, origins, cache_dir)
+    return {origin: forecast_summary(frames[origin], origin) for origin in origins}
 
 
 # ---- country lookup and maps --------------------------------------------------------------------
