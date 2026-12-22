@@ -31,6 +31,14 @@ version is on PyPI.
 | 6 | Merge `main` back into `development` | anyone | — |
 | 7 | Tell views-models the new version | anyone | — |
 
+> **How 0.1.0 was published (2026-12-22).** Not with this workflow: the maintainer uploaded the
+> files by hand with API tokens (`uvx twine upload --repository testpypi dist/*`, then
+> `uvx twine upload dist/*`), built from `main` commit 968c564 (tag `v0.1.0`). The files on
+> TestPyPI and PyPI were checked to be byte-identical to the build, and the installed wheel passed
+> `.github/scripts/wheel_contract.py`. No publisher is registered yet, so step 0 is still open:
+> because the project now exists, the entry is added under the project's own settings (Manage →
+> Publishing) instead of as a pending publisher. Tracked in issue #80.
+
 ---
 
 ## 0. One-time setup: two pending publishers (before the first release only)
