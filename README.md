@@ -70,11 +70,12 @@ natural-gradient distributional boosting head. Part of the VIEWS platform; count
 first, with admin-1-month and PRIO-GRID-month (pgm) designed for from the start. All data come
 from views-datafactory.
 
-**Status: implemented and run once on real data, not yet released.** The model layer and the
+**Status: version 0.1.0 released on [PyPI](https://pypi.org/project/views-dhurb/) (2026-12-22);
+run once on real data.** Install with `pip install views-dhurb`. The model layer and the
 views-pipeline-core adapter (`DhurbManager`) are tested end to end on synthetic data. The model
 `amber_heron` is registered in views-models (development branch) and has completed one
-calibration run on data-factory data, from a local development install. views-dhurb is not yet
-on PyPI. The acceptance test on the validation partition (spec R-29) has not been run.
+calibration run on data-factory data, from a local development install. The acceptance test on
+the validation partition (spec R-29) has not been run.
 
 The full specification is [`docs/spec.md`](docs/spec.md). The implementation is written from
 that spec alone, in a clean room: see [`CLAUDE.md`](CLAUDE.md). Notebooks in
