@@ -4,7 +4,7 @@ Kept beside the notebooks, not in the package: plotting is for looking at result
 package stays free of matplotlib.
 
 Country maps are drawn on the PRIO-GRID: each 0.5-degree cell is coloured with the value of the
-country it belongs to (FAO GAUL level 0, by area majority, from views-datafactory's raw files).
+country it belongs to (FAO GAUL level 0, from views-datafactory's raw tables in gaul_admin/).
 That needs no map file and uses the same country codes as the data factory's country-month data.
 """
 
@@ -106,7 +106,7 @@ def country_lookup(datafactory_raw: Path, codes: np.ndarray) -> tuple[pd.DataFra
     Only cells of countries in ``codes`` are kept. Names come from GAUL's per-cell name file:
     the most common name among a country's cells.
     """
-    code = pd.read_parquet(datafactory_raw / "gaul_admin_area_majority" / "gaul0_code.parquet")
+    code = pd.read_parquet(datafactory_raw / "gaul_admin" / "gaul0_code.parquet")
     name = pd.read_parquet(datafactory_raw / "gaul_admin" / "gaul0_name.parquet")
     cells = code.rename(columns={"value": "country_id"})
     cells = cells[cells["country_id"].isin(codes)].copy()
